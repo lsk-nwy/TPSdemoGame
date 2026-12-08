@@ -189,6 +189,11 @@ void ACandyFightCharacter::BeginPlay()
 	if (Health != PreviousHealth) OnHealthChanged.Broadcast(Health, MaxHealth);
 	Super::BeginPlay();
 	ApplyConfiguration();
+	// 大厅商店订购的物资在本局角色 BeginPlay 时放入背包；放不下的会留到下一局。
+	if (auto* Flow = Cast<UCandyFightGameInstance>(GetGameInstance()); Flow && Inventory)
+	{
+		Flow->GrantPendingItems(Inventory);
+	}
 }
 
 float ACandyFightCharacter::TakeDamage(float DamageAmount, const FDamageEvent& DamageEvent,

@@ -4,7 +4,11 @@
 #include "CandyFight/CandyFightCharacter.h"
 #include "CandyFight/Interaction/CandyFightSearchComponent.h"
 #include "CandyFight/Inventory/CandyFightInventoryComponent.h"
+#include "CandyFight/Inventory/CandyFightItem.h"
+#include "CandyFight/Shop/CandyFightShop.h"
+#include "CandyFight/UI/CandyFightShopWidget.h"
 #include "CandyFight/Weapons/CandyFightCombatComponent.h"
+#include "Blueprint/UserWidget.h"
 #include "Components/InputComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
@@ -60,6 +64,8 @@ void UCandyFightGameInstance::RemoveFlowWidget()
 {
     if (FlowWidget) FlowWidget->RemoveFromParent();
     FlowWidget = nullptr;
+    if (ShopWidget) ShopWidget->RemoveFromParent();
+    ShopWidget = nullptr;
 }
 
 void UCandyFightGameInstance::ReleaseFlowInput()
@@ -91,12 +97,26 @@ void UCandyFightGameInstance::SetScreen(ECandyFightFlowScreen NewScreen)
         }
         return;
     }
-    FlowWidget = CreateWidget<UCandyFightFlowWidget>(PC, UCandyFightFlowWidget::StaticClass());
-    if (!FlowWidget) return;
-    FlowWidget->Display(Screen, LastResult);
-    FlowWidget->AddToViewport(1000);
+
+    UUserWidget* MenuWidget = nullptr;
+    if (Screen == ECandyFightFlowScreen::Shop)
+    {
+        ShopWidget = CreateWidget<UCandyFightShopWidget>(PC, UCandyFightShopWidget::StaticClass());
+        MenuWidget = ShopWidget;
+    }
+    else
+    {
+        FlowWidget = CreateWidget<UCandyFightFlowWidget>(PC, UCandyFightFlowWidget::StaticClass());
+        if (FlowWidget)
+        {
+            FlowWidget->Display(Screen, LastResult);
+            MenuWidget = FlowWidget;
+        }
+    }
+    if (!MenuWidget) return;
+    MenuWidget->AddToViewport(1000);
     FInputModeUIOnly Input;
-    Input.SetWidgetToFocus(FlowWidget->TakeWidget());
+    Input.SetWidgetToFocus(MenuWidget->TakeWidget());
     Input.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     PC->SetInputMode(Input);
     PC->bShowMouseCursor = true;
@@ -206,6 +226,7 @@ bool UCandyFightGameInstance::FinishBattle(ECandyFightRunOutcome Outcome)
     auto* State = PC ? PC->GetPlayerState<ACandyFightPlayerState>() : nullptr;
     if (!Run.Finish(Outcome, State ? State->Gold : 0, GetWorld()->GetTimeSeconds())) return false;
     LastResult = Run.Summary;
+    BankRunGold(LastResult.Gold);
     // 停止枪声和在途子弹，然后冻结战斗世界；结算 UI 仍可操作。
     for (TActorIterator<APawn> It(GetWorld()); It; ++It)
         if (auto* Combat = It->FindComponentByClass<UCandyFightCombatComponent>()) Combat->ShutdownCombat();
@@ -216,8 +237,8 @@ bool UCandyFightGameInstance::FinishBattle(ECandyFightRunOutcome Outcome)
     }
     UGameplayStatics::SetGamePaused(this, true);
     SetScreen(ECandyFightFlowScreen::Settlement);
-    UE_LOG(LogTPSdemo, Display, TEXT("[Flow] Result=%s Gold=%d Elapsed=%.2fs (display only; no persistence)"),
-        *OutcomeText(LastResult.Outcome), LastResult.Gold, LastResult.ElapsedSeconds);
+    UE_LOG(LogTPSdemo, Display, TEXT("[Flow] Result=%s Gold=%d LobbyGold=%d Elapsed=%.2fs"),
+        *OutcomeText(LastResult.Outcome), LastResult.Gold, LobbyGold, LastResult.ElapsedSeconds);
     return true;
 }
 
@@ -243,6 +264,87 @@ void UCandyFightGameInstance::HandleTravelFailure(UWorld* World, ETravelFailure:
     Run.bActive = false;
     UGameplayStatics::SetGamePaused(this, false);
     SetScreen(ECandyFightFlowScreen::Preparation);
+}
+
+void UCandyFightGameInstance::BankRunGold(int32 Amount)
+{
+    if (Amount <= 0) return;
+    const int64 NewGold = int64(LobbyGold) + Amount;
+    LobbyGold = int32(FMath::Min<int64>(NewGold, MAX_int32));
+    UE_LOG(LogTPSdemo, Display, TEXT("[Shop] Banked %d gold; lobby balance=%d."), Amount, LobbyGold);
+}
+
+bool UCandyFightGameInstance::TryPurchaseItem(FName ItemId, FText& OutMessage)
+{
+    if (Run.bActive)
+    {
+        OutMessage = NSLOCTEXT("CandyFightShop", "ShopInBattle", "战斗中无法采购，请先返回大厅。");
+        return false;
+    }
+    FCandyFightShopOffer Offer;
+    if (!UCandyFightShopLibrary::FindOffer(ItemId, Offer))
+    {
+        OutMessage = NSLOCTEXT("CandyFightShop", "OfferMissing", "商品不存在。");
+        return false;
+    }
+    FCandyFightItemDefinition Item;
+    if (!UCandyFightItemLibrary::FindItem(ItemId, Item))
+    {
+        OutMessage = NSLOCTEXT("CandyFightShop", "ItemMissing", "商品数据无效。");
+        return false;
+    }
+    if (PendingItems.Num() >= UCandyFightShopLibrary::GetMaxPendingItems())
+    {
+        FFormatNamedArguments Args;
+        Args.Add(TEXT("Max"), UCandyFightShopLibrary::GetMaxPendingItems());
+        OutMessage = FText::Format(NSLOCTEXT("CandyFightShop", "PendingFull",
+            "本局最多订购 {Max} 件，请先进入战斗消耗。"), Args);
+        return false;
+    }
+    if (LobbyGold < Offer.Price)
+    {
+        FFormatNamedArguments Args;
+        Args.Add(TEXT("Price"), Offer.Price);
+        Args.Add(TEXT("Gold"), LobbyGold);
+        OutMessage = FText::Format(NSLOCTEXT("CandyFightShop", "NotEnoughGold",
+            "金币不足：需要 {Price}，当前 {Gold}。"), Args);
+        return false;
+    }
+
+    LobbyGold -= Offer.Price;
+    PendingItems.Add(ItemId);
+    UE_LOG(LogTPSdemo, Display, TEXT("[Shop] Purchased %s for %d; gold=%d pending=%d."),
+        *ItemId.ToString(), Offer.Price, LobbyGold, PendingItems.Num());
+    FFormatNamedArguments Args;
+    Args.Add(TEXT("Item"), Item.DisplayName);
+    Args.Add(TEXT("Gold"), LobbyGold);
+    OutMessage = FText::Format(NSLOCTEXT("CandyFightShop", "Purchased",
+        "购买 {Item} ×1，余额 {Gold}。"), Args);
+    return true;
+}
+
+int32 UCandyFightGameInstance::GetPendingItemCount(FName ItemId) const
+{
+    int32 Count = 0;
+    for (const FName Pending : PendingItems) if (Pending == ItemId) ++Count;
+    return Count;
+}
+
+int32 UCandyFightGameInstance::GrantPendingItems(UCandyFightInventoryComponent* Inventory)
+{
+    if (!Inventory || PendingItems.IsEmpty()) return 0;
+    int32 Granted = 0;
+    for (int32 Index = PendingItems.Num() - 1; Index >= 0; --Index)
+    {
+        if (Inventory->AddItem(PendingItems[Index]) == INDEX_NONE) continue;
+        PendingItems.RemoveAt(Index);
+        ++Granted;
+    }
+    if (Granted > 0)
+    {
+        UE_LOG(LogTPSdemo, Display, TEXT("[Shop] Granted %d purchased items; %d remaining."), Granted, PendingItems.Num());
+    }
+    return Granted;
 }
 
 FString UCandyFightGameInstance::OutcomeText(ECandyFightRunOutcome Outcome)

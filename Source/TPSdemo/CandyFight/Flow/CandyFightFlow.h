@@ -7,6 +7,8 @@
 #include "CandyFightFlow.generated.h"
 
 class UCandyFightFlowWidget;
+class UCandyFightShopWidget;
+class UCandyFightInventoryComponent;
 class UInputComponent;
 
 UENUM(BlueprintType)
@@ -52,6 +54,33 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Flow") ECandyFightFlowScreen Screen = ECandyFightFlowScreen::MainMenu;
     UPROPERTY(BlueprintReadOnly, Category="Flow") FCandyFightRunSummary LastResult;
 
+    /** 大厅金币：跨 OpenLevel 保留；初始值用于演示商店。 */
+    UPROPERTY(BlueprintReadOnly, Category="Flow|Shop")
+    int32 LobbyGold = 100;
+
+    /** 已购买、将在下一局开始时放入背包的物品。 */
+    UPROPERTY(BlueprintReadOnly, Category="Flow|Shop")
+    TArray<FName> PendingItems;
+
+    UFUNCTION(BlueprintCallable, Category="Flow|Shop")
+    bool TryPurchaseItem(FName ItemId, FText& OutMessage);
+
+    UFUNCTION(BlueprintPure, Category="Flow|Shop")
+    int32 GetLobbyGold() const { return LobbyGold; }
+
+    UFUNCTION(BlueprintPure, Category="Flow|Shop")
+    int32 GetPendingItemCount(FName ItemId) const;
+
+    UFUNCTION(BlueprintPure, Category="Flow|Shop")
+    int32 GetPendingItemTotal() const { return PendingItems.Num(); }
+
+    /** 把已购买物品放进本局背包；放不下的留在 PendingItems 中等待下一局。 */
+    UFUNCTION(BlueprintCallable, Category="Flow|Shop")
+    int32 GrantPendingItems(UCandyFightInventoryComponent* Inventory);
+
+    /** 结算时把本局金币记入大厅余额。 */
+    void BankRunGold(int32 Amount);
+
     UFUNCTION(BlueprintCallable, Category="Flow") void ShowMainMenu();
     UFUNCTION(BlueprintCallable, Category="Flow") void ShowPreparation();
     UFUNCTION(BlueprintCallable, Category="Flow") void OpenPreparationPanel(ECandyFightFlowScreen Panel);
@@ -69,6 +98,7 @@ public:
 private:
     FCandyFightRunLedger Run;
     UPROPERTY(Transient) TObjectPtr<UCandyFightFlowWidget> FlowWidget;
+    UPROPERTY(Transient) TObjectPtr<UCandyFightShopWidget> ShopWidget;
     UPROPERTY(Transient) TObjectPtr<UInputComponent> FlowInput;
     TWeakObjectPtr<APlayerController> InputOwner;
     void SetScreen(ECandyFightFlowScreen NewScreen);

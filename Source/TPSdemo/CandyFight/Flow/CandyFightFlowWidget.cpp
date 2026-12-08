@@ -61,14 +61,25 @@ void UCandyFightFlowWidget::BuildLayout()
         Title = TEXT("糖块突围"); Description = TEXT("搜集物资，迎战敌人，带着收获撤离。");
         PrimaryLabel = TEXT("开始游戏"); SecondaryLabel = TEXT("退出游戏"); break;
     case ECandyFightFlowScreen::Preparation:
-        Title = TEXT("备战"); Description = TEXT("准备好后即可进入战斗。\n战斗中按 B 打开 6×6 背包，按 Esc 关闭。");
+    {
+        const auto* Game = Flow();
+        Title = TEXT("备战");
+        Description = FString::Printf(TEXT("大厅金币：%d\n准备好后即可进入战斗。\n战斗中按 B 打开 6×6 背包，按 Esc 关闭。"),
+            Game ? Game->GetLobbyGold() : 0);
         PrimaryLabel = TEXT("进入战斗"); SecondaryLabel = TEXT("返回主菜单"); break;
+    }
     case ECandyFightFlowScreen::Backpack:
         Title = TEXT("背包"); Description = TEXT("战斗中按 B 打开 6×6 背包。\n每个格子放 1 件物品，可拾取、使用和丢弃。\n备战界面暂只提供这个入口。"); PrimaryLabel = TEXT("返回备战"); break;
     case ECandyFightFlowScreen::Warehouse:
         Title = TEXT("仓库"); Description = TEXT("仓库入口已接通。\n存放、取出和持久化将在后续实现。"); PrimaryLabel = TEXT("返回备战"); break;
     case ECandyFightFlowScreen::Shop:
-        Title = TEXT("商店"); Description = TEXT("商店入口已接通。\n商品、购买和出售将在后续实现。"); PrimaryLabel = TEXT("返回备战"); break;
+    {
+        const auto* Game = Flow();
+        Title = TEXT("商店");
+        Description = FString::Printf(TEXT("对局结算后回到大厅，用金币采购下一局物资。\n大厅金币：%d"),
+            Game ? Game->GetLobbyGold() : 0);
+        PrimaryLabel = TEXT("返回备战"); break;
+    }
     case ECandyFightFlowScreen::Equipment:
         Title = TEXT("装备"); Description = TEXT("装备入口已接通。\n本次沿用战斗关卡原有的默认武器配置。"); PrimaryLabel = TEXT("返回备战"); break;
     case ECandyFightFlowScreen::Loading:
@@ -77,10 +88,14 @@ void UCandyFightFlowWidget::BuildLayout()
         Title = TEXT("战斗已暂停"); Description = TEXT("可以继续战斗，或放弃本局并查看结算。");
         PrimaryLabel = TEXT("继续战斗"); SecondaryLabel = TEXT("放弃本局并结算"); break;
     case ECandyFightFlowScreen::Settlement:
+    {
+        const auto* Game = Flow();
         Title = UCandyFightGameInstance::OutcomeText(Result.Outcome);
-        Description = FString::Printf(TEXT("本局搜得金币：%d\n战斗时长：%02d:%02d\n\n本次仅展示结果，不入库、不扣款、不存档。"),
-            Result.Gold, int32(Result.ElapsedSeconds) / 60, int32(Result.ElapsedSeconds) % 60);
+        Description = FString::Printf(TEXT("本局搜得金币：%d\n大厅余额：%d（已入账）\n战斗时长：%02d:%02d\n\n返回备战后可在商店采购下一局物资。"),
+            Result.Gold, Game ? Game->GetLobbyGold() : 0,
+            int32(Result.ElapsedSeconds) / 60, int32(Result.ElapsedSeconds) % 60);
         PrimaryLabel = TEXT("返回备战"); SecondaryLabel = TEXT("返回主菜单"); break;
+    }
     default: break;
     }
     auto* Heading = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("FlowTitle"));

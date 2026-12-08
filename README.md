@@ -5,8 +5,9 @@
 - 第三人称移动、瞄准、武器与敌人 AI
 - 6×6 背包：拾取、使用、丢弃
 - 元素附着与反应：火 / 水 / 冰，蒸发 / 融化 / 冻结 / 碎冰
+- 大厅商店：对局结算入账、购买下一局物资、进入战斗自动交付
 - 前台流程、战斗、暂停与结算界面
-- 自动化测试覆盖战斗、背包、元素反应和流程
+- 自动化测试覆盖战斗、背包、元素反应、商店和流程
 
 ## 操作
 
@@ -26,16 +27,18 @@
 - `Source/TPSdemo/CandyFight/Elements/`：元素附着、反应规则、冻结状态
 - `Source/TPSdemo/CandyFight/Weapons/`：枪械、弹道、元素快照与反应接入
 - `Source/TPSdemo/CandyFight/Inventory/`：6×6 背包、物品定义与地面拾取
-- `Source/TPSdemo/CandyFight/UI/`：原生 C++ UMG 背包、准星、HUD
+- `Source/TPSdemo/CandyFight/Shop/`：大厅商店报价与订单
+- `Source/TPSdemo/CandyFight/UI/`：原生 C++ UMG 背包、商店、准星、HUD
 - `Source/TPSdemo/CandyFight/Tests/`：自动化测试
-- `Docs/`：游戏流程、背包、元素反应的设计与验证文档
+- `Docs/`：游戏流程、背包、商店、元素反应的设计与验证文档
 
 ## 打开与运行
 
 1. 使用 Unreal Engine 5.7 打开 `TPSdemo.uproject`。
 2. 默认地图为前台菜单 `L_CandyFight_Frontend`；点击运行后从“开始游戏”进入备战，再进入战斗。
-3. 直接验证元素反应可打开 `L_CandyFight`，正前方有 200 HP 靶子；按 `Q` 切换元素后射击。
-4. 直接验证敌人与背包可打开 `L_CandyFight_AI_Test`。
+3. 对局结算后回到备战大厅，点击“商店”可用大厅金币购买下一局物资；买的物品进入下一局背包。
+4. 直接验证元素反应可打开 `L_CandyFight`，正前方有 200 HP 靶子；按 `Q` 切换元素后射击。
+5. 直接验证敌人与背包可打开 `L_CandyFight_AI_Test`。
 
 ## 构建与测试
 
@@ -63,6 +66,7 @@
 
 - [游戏流程原型：阅读与验证](Docs/游戏流程原型_阅读与验证.md)
 - [背包功能：使用与验证](Docs/背包功能_使用与验证.md)
+- [商店功能：使用与验证](Docs/商店功能_使用与验证.md)
 - [元素反应系统](Docs/元素反应系统.md)
 
 ## 说明
