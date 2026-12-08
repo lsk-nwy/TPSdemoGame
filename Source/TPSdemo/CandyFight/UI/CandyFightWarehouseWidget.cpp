@@ -125,7 +125,7 @@ void UCandyFightWarehouseWidget::BuildDefaultLayout(UWidgetTree* Tree)
     WindowSlot->SetAnchors(FAnchors(.5f, .5f));
     WindowSlot->SetAlignment(FVector2D(.5f, .5f));
     WindowSlot->SetPosition(FVector2D::ZeroVector);
-    WindowSlot->SetSize(FVector2D(1040.f, 800.f));
+    WindowSlot->SetSize(FVector2D(1000.f, 720.f));
 
     auto* Content = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("WarehouseContent"));
     Window->SetContent(Content);
