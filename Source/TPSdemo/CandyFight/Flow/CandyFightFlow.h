@@ -8,6 +8,7 @@
 
 class UCandyFightFlowWidget;
 class UCandyFightShopWidget;
+class UCandyFightWarehouseWidget;
 class UCandyFightInventoryComponent;
 class UInputComponent;
 
@@ -81,6 +82,34 @@ public:
     /** 结算时把本局金币记入大厅余额。 */
     void BankRunGold(int32 Amount);
 
+    /** 大厅仓库：跨 OpenLevel 保留，每格 1 件物品。 */
+    UPROPERTY(BlueprintReadOnly, Category="Flow|Warehouse")
+    TArray<FName> WarehouseItems;
+
+    UPROPERTY(BlueprintReadOnly, Category="Flow|Warehouse")
+    int32 WarehouseCapacity = 48;
+
+    UFUNCTION(BlueprintPure, Category="Flow|Warehouse")
+    int32 GetWarehouseCapacity() const { return WarehouseCapacity; }
+
+    UFUNCTION(BlueprintPure, Category="Flow|Warehouse")
+    int32 GetWarehouseItemTotal() const { return WarehouseItems.Num(); }
+
+    UFUNCTION(BlueprintPure, Category="Flow|Warehouse")
+    int32 GetWarehouseItemCount(FName ItemId) const;
+
+    /** 把大厅订单中的一件物品存入仓库。 */
+    UFUNCTION(BlueprintCallable, Category="Flow|Warehouse")
+    bool StorePendingItem(int32 PendingIndex, FText& OutMessage);
+
+    /** 把仓库中的一件物品移到“下一局携带”订单。 */
+    UFUNCTION(BlueprintCallable, Category="Flow|Warehouse")
+    bool WithdrawWarehouseItem(int32 WarehouseIndex, FText& OutMessage);
+
+    /** 撤离成功时把本局背包剩余物品存入仓库，返回实际存下的数量。 */
+    UFUNCTION(BlueprintCallable, Category="Flow|Warehouse")
+    int32 DepositEscapedInventory(UCandyFightInventoryComponent* Inventory);
+
     UFUNCTION(BlueprintCallable, Category="Flow") void ShowMainMenu();
     UFUNCTION(BlueprintCallable, Category="Flow") void ShowPreparation();
     UFUNCTION(BlueprintCallable, Category="Flow") void OpenPreparationPanel(ECandyFightFlowScreen Panel);
@@ -99,7 +128,9 @@ private:
     FCandyFightRunLedger Run;
     UPROPERTY(Transient) TObjectPtr<UCandyFightFlowWidget> FlowWidget;
     UPROPERTY(Transient) TObjectPtr<UCandyFightShopWidget> ShopWidget;
+    UPROPERTY(Transient) TObjectPtr<UCandyFightWarehouseWidget> WarehouseWidget;
     UPROPERTY(Transient) TObjectPtr<UInputComponent> FlowInput;
+    bool bSettlementLootDeposited = false;
     TWeakObjectPtr<APlayerController> InputOwner;
     void SetScreen(ECandyFightFlowScreen NewScreen);
     void RemoveFlowWidget();

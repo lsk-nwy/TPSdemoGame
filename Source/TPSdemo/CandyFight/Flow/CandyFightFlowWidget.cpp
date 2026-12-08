@@ -71,7 +71,7 @@ void UCandyFightFlowWidget::BuildLayout()
     case ECandyFightFlowScreen::Backpack:
         Title = TEXT("背包"); Description = TEXT("战斗中按 B 打开 6×6 背包。\n每个格子放 1 件物品，可拾取、使用和丢弃。\n备战界面暂只提供这个入口。"); PrimaryLabel = TEXT("返回备战"); break;
     case ECandyFightFlowScreen::Warehouse:
-        Title = TEXT("仓库"); Description = TEXT("仓库入口已接通。\n存放、取出和持久化将在后续实现。"); PrimaryLabel = TEXT("返回备战"); break;
+        Title = TEXT("仓库"); Description = TEXT("撤离成功后背包剩余物资自动存入仓库。\n在仓库与下一局携带之间转移物品；失败结算不保留本局物资。"); PrimaryLabel = TEXT("返回备战"); break;
     case ECandyFightFlowScreen::Shop:
     {
         const auto* Game = Flow();

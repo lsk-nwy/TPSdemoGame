@@ -16,7 +16,7 @@
 
 namespace
 {
-    UTextBlock* MakeText(UWidgetTree* Tree, FName Name, const FString& Text, int32 Size,
+    UTextBlock* MakeShopText(UWidgetTree* Tree, FName Name, const FString& Text, int32 Size,
         const FLinearColor& Color, ETextJustify::Type Justify = ETextJustify::Left)
     {
         auto* Block = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
@@ -90,20 +90,20 @@ void UCandyFightShopWidget::BuildDefaultLayout(UWidgetTree* Tree)
     auto* Content = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ShopContent"));
     Window->SetContent(Content);
 
-    auto* Title = MakeText(Tree, TEXT("ShopTitle"), TEXT("商店 · 糖块补给"), 30,
+    auto* Title = MakeShopText(Tree, TEXT("ShopTitle"), TEXT("商店 · 糖块补给"), 30,
         FLinearColor(.97f, .98f, 1.f), ETextJustify::Center);
     Content->AddChildToVerticalBox(Title)->SetPadding(FMargin(0.f, 0.f, 0.f, 3.f));
 
-    auto* Subtitle = MakeText(Tree, TEXT("ShopSubtitle"),
+    auto* Subtitle = MakeShopText(Tree, TEXT("ShopSubtitle"),
         TEXT("对局结算后回到大厅，用金币采购下一局物资。"), 14,
         FLinearColor(.64f, .71f, .79f), ETextJustify::Center);
     Content->AddChildToVerticalBox(Subtitle)->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
 
-    auto* Balance = MakeText(Tree, TEXT("ShopBalance"), TEXT("大厅金币：--"), 20,
+    auto* Balance = MakeShopText(Tree, TEXT("ShopBalance"), TEXT("大厅金币：--"), 20,
         FLinearColor(1.f, .8f, .3f), ETextJustify::Center);
     Content->AddChildToVerticalBox(Balance)->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f));
 
-    auto* Pending = MakeText(Tree, TEXT("ShopPending"), TEXT("已订购 0 / 31 件"), 14,
+    auto* Pending = MakeShopText(Tree, TEXT("ShopPending"), TEXT("已订购 0 / 31 件"), 14,
         FLinearColor(.55f, .8f, .95f), ETextJustify::Center);
     Content->AddChildToVerticalBox(Pending)->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
 
@@ -136,9 +136,9 @@ void UCandyFightShopWidget::BuildDefaultLayout(UWidgetTree* Tree)
         DetailSize->SetWidthOverride(430.f);
         DetailSize->SetContent(Details);
         RowBox->AddChildToHorizontalBox(DetailSize)->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
-        Details->AddChildToVerticalBox(MakeText(Tree, NAME_None, Item.DisplayName.ToString(), 18,
+        Details->AddChildToVerticalBox(MakeShopText(Tree, NAME_None, Item.DisplayName.ToString(), 18,
             FLinearColor(.96f, .98f, 1.f)));
-        Details->AddChildToVerticalBox(MakeText(Tree, NAME_None, Item.Description.ToString(), 13,
+        Details->AddChildToVerticalBox(MakeShopText(Tree, NAME_None, Item.Description.ToString(), 13,
             FLinearColor(.68f, .75f, .82f)))->SetPadding(FMargin(0.f, 2.f, 0.f, 0.f));
 
         auto* Right = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -146,10 +146,10 @@ void UCandyFightShopWidget::BuildDefaultLayout(UWidgetTree* Tree)
         RightSize->SetWidthOverride(130.f);
         RightSize->SetContent(Right);
         RowBox->AddChildToHorizontalBox(RightSize);
-        auto* Price = MakeText(Tree, NAME_None, FString::Printf(TEXT("%d 金币"), Offer.Price), 17,
+        auto* Price = MakeShopText(Tree, NAME_None, FString::Printf(TEXT("%d 金币"), Offer.Price), 17,
             FLinearColor(1.f, .82f, .35f), ETextJustify::Center);
         Right->AddChildToVerticalBox(Price);
-        auto* OfferPending = MakeText(Tree, FName(*OfferPendingName(Offer.ItemId)),
+        auto* OfferPending = MakeShopText(Tree, FName(*OfferPendingName(Offer.ItemId)),
             TEXT("已订购 0"), 12, FLinearColor(.6f, .68f, .75f), ETextJustify::Center);
         Right->AddChildToVerticalBox(OfferPending)->SetPadding(FMargin(0.f, 1.f, 0.f, 4.f));
 
@@ -157,20 +157,20 @@ void UCandyFightShopWidget::BuildDefaultLayout(UWidgetTree* Tree)
             UCandyFightShopBuyButton::StaticClass(), FName(*OfferButtonName(Offer.ItemId)));
         Buy->ItemId = Offer.ItemId;
         Buy->SetBackgroundColor(FLinearColor(.12f, .42f, .38f, 1.f));
-        auto* BuyLabel = MakeText(Tree, NAME_None, TEXT("购买"), 15,
+        auto* BuyLabel = MakeShopText(Tree, NAME_None, TEXT("购买"), 15,
             FLinearColor(.96f, .98f, 1.f), ETextJustify::Center);
         Buy->SetContent(BuyLabel);
         Right->AddChildToVerticalBox(Buy);
     }
 
-    auto* Status = MakeText(Tree, TEXT("ShopStatus"),
+    auto* Status = MakeShopText(Tree, TEXT("ShopStatus"),
         TEXT("购买后物资会放入下一局战斗背包；最多订购 31 件。"), 13,
         FLinearColor(.93f, .76f, .45f), ETextJustify::Center);
     Content->AddChildToVerticalBox(Status)->SetPadding(FMargin(0.f, 2.f, 0.f, 8.f));
 
     auto* Close = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ShopClose"));
     Close->SetBackgroundColor(FLinearColor(.12f, .32f, .4f, 1.f));
-    auto* CloseLabel = MakeText(Tree, NAME_None, TEXT("返回备战 (ESC)"), 17,
+    auto* CloseLabel = MakeShopText(Tree, NAME_None, TEXT("返回备战 (ESC)"), 17,
         FLinearColor(.96f, .98f, 1.f), ETextJustify::Center);
     CloseLabel->SetMargin(FMargin(20.f, 8.f));
     Close->SetContent(CloseLabel);

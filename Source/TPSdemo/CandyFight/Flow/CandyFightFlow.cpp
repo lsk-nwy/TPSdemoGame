@@ -7,6 +7,7 @@
 #include "CandyFight/Inventory/CandyFightItem.h"
 #include "CandyFight/Shop/CandyFightShop.h"
 #include "CandyFight/UI/CandyFightShopWidget.h"
+#include "CandyFight/UI/CandyFightWarehouseWidget.h"
 #include "CandyFight/Weapons/CandyFightCombatComponent.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/InputComponent.h"
@@ -66,6 +67,8 @@ void UCandyFightGameInstance::RemoveFlowWidget()
     FlowWidget = nullptr;
     if (ShopWidget) ShopWidget->RemoveFromParent();
     ShopWidget = nullptr;
+    if (WarehouseWidget) WarehouseWidget->RemoveFromParent();
+    WarehouseWidget = nullptr;
 }
 
 void UCandyFightGameInstance::ReleaseFlowInput()
@@ -103,6 +106,11 @@ void UCandyFightGameInstance::SetScreen(ECandyFightFlowScreen NewScreen)
     {
         ShopWidget = CreateWidget<UCandyFightShopWidget>(PC, UCandyFightShopWidget::StaticClass());
         MenuWidget = ShopWidget;
+    }
+    else if (Screen == ECandyFightFlowScreen::Warehouse)
+    {
+        WarehouseWidget = CreateWidget<UCandyFightWarehouseWidget>(PC, UCandyFightWarehouseWidget::StaticClass());
+        MenuWidget = WarehouseWidget;
     }
     else
     {
@@ -174,6 +182,7 @@ void UCandyFightGameInstance::BeginBattle()
 {
     if (Run.bActive || !GetWorld()) return;
     ReleaseFlowInput();
+    bSettlementLootDeposited = false;
     LastResult = FCandyFightRunSummary();
     Run.Start(GetWorld()->GetTimeSeconds());
     UGameplayStatics::SetGamePaused(this, false);
@@ -245,6 +254,18 @@ bool UCandyFightGameInstance::FinishBattle(ECandyFightRunOutcome Outcome)
 void UCandyFightGameInstance::ReturnFromBattle(bool bToMainMenu)
 {
     if (Screen != ECandyFightFlowScreen::Settlement) return;
+    // 撤离成功才保留本局背包里的剩余物资；失败结算不转移。
+    if (!bSettlementLootDeposited && LastResult.Outcome == ECandyFightRunOutcome::Escaped)
+    {
+        if (auto* PC = UGameplayStatics::GetPlayerController(this, 0))
+        {
+            if (auto* Player = Cast<ACandyFightCharacter>(PC->GetPawn()); Player && Player->Inventory)
+            {
+                DepositEscapedInventory(Player->Inventory);
+            }
+        }
+        bSettlementLootDeposited = true;
+    }
     UGameplayStatics::SetGamePaused(this, false);
     ReleaseFlowInput();
     const auto Destination = bToMainMenu ? ECandyFightFlowScreen::MainMenu : ECandyFightFlowScreen::Preparation;
@@ -345,6 +366,97 @@ int32 UCandyFightGameInstance::GrantPendingItems(UCandyFightInventoryComponent* 
         UE_LOG(LogTPSdemo, Display, TEXT("[Shop] Granted %d purchased items; %d remaining."), Granted, PendingItems.Num());
     }
     return Granted;
+}
+
+int32 UCandyFightGameInstance::GetWarehouseItemCount(FName ItemId) const
+{
+    int32 Count = 0;
+    for (const FName Stored : WarehouseItems) if (Stored == ItemId) ++Count;
+    return Count;
+}
+
+bool UCandyFightGameInstance::StorePendingItem(int32 PendingIndex, FText& OutMessage)
+{
+    if (!PendingItems.IsValidIndex(PendingIndex))
+    {
+        OutMessage = NSLOCTEXT("CandyFightWarehouse", "StoreInvalid", "该订单物品不存在。");
+        return false;
+    }
+    if (WarehouseItems.Num() >= FMath::Max(0, WarehouseCapacity))
+    {
+        FFormatNamedArguments Args;
+        Args.Add(TEXT("Cap"), WarehouseCapacity);
+        OutMessage = FText::Format(NSLOCTEXT("CandyFightWarehouse", "StoreFull",
+            "仓库已满（{Cap} 格），无法存入。"), Args);
+        return false;
+    }
+    const FName ItemId = PendingItems[PendingIndex];
+    FCandyFightItemDefinition Item;
+    if (!UCandyFightItemLibrary::FindItem(ItemId, Item))
+    {
+        OutMessage = NSLOCTEXT("CandyFightWarehouse", "StoreUnknown", "物品数据无效。");
+        return false;
+    }
+    WarehouseItems.Add(ItemId);
+    PendingItems.RemoveAt(PendingIndex);
+    FFormatNamedArguments Args;
+    Args.Add(TEXT("Item"), Item.DisplayName);
+    OutMessage = FText::Format(NSLOCTEXT("CandyFightWarehouse", "Stored",
+        "已将 {Item} 存入仓库。"), Args);
+    UE_LOG(LogTPSdemo, Display, TEXT("[Warehouse] Stored %s; %d pending."), *ItemId.ToString(), PendingItems.Num());
+    return true;
+}
+
+bool UCandyFightGameInstance::WithdrawWarehouseItem(int32 WarehouseIndex, FText& OutMessage)
+{
+    if (!WarehouseItems.IsValidIndex(WarehouseIndex))
+    {
+        OutMessage = NSLOCTEXT("CandyFightWarehouse", "WithdrawInvalid", "该仓库物品不存在。");
+        return false;
+    }
+    if (PendingItems.Num() >= UCandyFightShopLibrary::GetMaxPendingItems())
+    {
+        FFormatNamedArguments Args;
+        Args.Add(TEXT("Max"), UCandyFightShopLibrary::GetMaxPendingItems());
+        OutMessage = FText::Format(NSLOCTEXT("CandyFightWarehouse", "WithdrawFull",
+            "下一局携带已满（{Max} 件），无法取出。"), Args);
+        return false;
+    }
+    const FName ItemId = WarehouseItems[WarehouseIndex];
+    FCandyFightItemDefinition Item;
+    if (!UCandyFightItemLibrary::FindItem(ItemId, Item))
+    {
+        OutMessage = NSLOCTEXT("CandyFightWarehouse", "WithdrawUnknown", "物品数据无效。");
+        return false;
+    }
+    WarehouseItems.RemoveAt(WarehouseIndex);
+    PendingItems.Add(ItemId);
+    FFormatNamedArguments Args;
+    Args.Add(TEXT("Item"), Item.DisplayName);
+    OutMessage = FText::Format(NSLOCTEXT("CandyFightWarehouse", "Withdrawn",
+        "已取出 {Item}，进入下一局携带。"), Args);
+    UE_LOG(LogTPSdemo, Display, TEXT("[Warehouse] Withdrew %s; %d pending."), *ItemId.ToString(), PendingItems.Num());
+    return true;
+}
+
+int32 UCandyFightGameInstance::DepositEscapedInventory(UCandyFightInventoryComponent* Inventory)
+{
+    if (!Inventory) return 0;
+    const int32 Capacity = FMath::Max(0, WarehouseCapacity);
+    int32 Deposited = 0;
+    for (const FCandyFightInventorySlot& Slot : Inventory->Slots)
+    {
+        if (Slot.IsEmpty()) continue;
+        if (WarehouseItems.Num() >= Capacity) break;
+        WarehouseItems.Add(Slot.ItemId);
+        ++Deposited;
+    }
+    if (Deposited > 0)
+    {
+        UE_LOG(LogTPSdemo, Display, TEXT("[Warehouse] Deposited %d escaped items; %d/%d used."),
+            Deposited, WarehouseItems.Num(), Capacity);
+    }
+    return Deposited;
 }
 
 FString UCandyFightGameInstance::OutcomeText(ECandyFightRunOutcome Outcome)
